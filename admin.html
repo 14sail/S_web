@@ -3,126 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>攝影集 - 後台管理系統</title>
-    <style>
-        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #f4f7f6; color: #333; padding: 40px 20px; }
-        .admin-panel { max-width: 600px; margin: 0 auto; background: white; padding: 30px; border-radius: 10px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
-        h2 { margin-top: 0; color: #2c3e50; }
-        .section { border: 1px solid #ddd; padding: 15px; margin-bottom: 20px; border-radius: 6px; }
-        .section h3 { margin-top: 0; font-size: 16px; margin-bottom: 10px; }
-        label { display: block; margin-bottom: 5px; font-weight: bold; font-size: 14px; }
-        input[type="text"], input[type="file"], select { width: 100%; padding: 10px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; box-sizing: border-box; font-size: 14px; }
-        button { width: 100%; padding: 12px; background: #2c3e50; color: white; border: none; border-radius: 4px; font-size: 16px; cursor: pointer; transition: background 0.3s; }
-        button:hover { background: #1a252f; }
-        button:disabled { background: #95a5a6; cursor: not-allowed; }
-    </style>
+    <meta name="robots" content="noindex">
+    <title>攝影集控制台</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Antonio:wght@300;400;700&family=Bodoni+Moda:opsz,wght@6..96,400..700&family=Noto+Sans+TC:wght@300..700&family=Noto+Serif+TC:wght@400;600&display=swap">
+    <link rel="stylesheet" href="css/admin.css">
 </head>
 <body>
-
-    <div class="admin-panel">
-        <h2>⚙️ 攝影集控制台</h2>
-
-        <div class="section">
-            <h3>1. 相簿小標題</h3>
-            <label for="album-subtitle">請輸入這批照片的小標題：</label>
-            <input type="text" id="album-subtitle" placeholder="例如：2024s1">
-        </div>
-
-        <div class="section">
-            <h3>2. 照片分類</h3>
-            <label for="photo-category">請選擇大類別：</label>
-            <select id="photo-category">
-                <option value="life">life</option>
-                <option value="about">about</option>
-                <option value="camping">camping</option>
-            </select>
-        </div>
-
-        <div class="section">
-            <h3>3. 新增照片</h3>
-            <label for="photo-upload">選擇檔案 (可複選)：</label>
-            <input type="file" id="photo-upload" accept="image/*" multiple>
-        </div>
-
-        <button id="save-btn">上傳並儲存</button>
-    </div>
-
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-app.js";
-        import { getFirestore, collection, addDoc } from "https://www.gstatic.com/firebasejs/10.11.0/firebase-firestore.js";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyAJ7F4RmMlx7M_TK9h_ivBokM4AkdBoQ6c",
-            authDomain: "fir-web-gallery.firebaseapp.com",
-            projectId: "fir-web-gallery",
-            storageBucket: "fir-web-gallery.firebasestorage.app",
-            messagingSenderId: "202553975102",
-            appId: "1:202553975102:web:40ca5a8d599292f69d0c6f"
-        };
-
-        const IMGBB_API_KEY = "92ad0e7da95a9943165f30ff62f3a557";
-        const app = initializeApp(firebaseConfig);
-        const db = getFirestore(app);
-
-        document.getElementById('save-btn').addEventListener('click', async () => {
-            const btn = document.getElementById('save-btn');
-            
-            // 抓取你輸入的小標題
-            const subtitleInput = document.getElementById('album-subtitle').value;
-            const subtitle = subtitleInput || "Archive"; // 如果沒填，預設叫 Archive
-            
-            const category = document.getElementById('photo-category').value; 
-            const photoInput = document.getElementById('photo-upload');
-
-            if (photoInput.files.length === 0) {
-                alert("請先選擇照片檔案！");
-                return;
-            }
-
-            btn.disabled = true;
-            
-            try {
-                const files = photoInput.files;
-                let successCount = 0;
-
-                for (let i = 0; i < files.length; i++) {
-                    const file = files[i];
-                    btn.innerText = `上傳雲端中 (${i + 1}/${files.length}) : 請耐心等待...`;
-                    
-                    const cloudFormData = new FormData();
-                    cloudFormData.append("image", file);
-
-                    try {
-                        await new Promise(resolve => setTimeout(resolve, 1500));
-
-                        const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-                            method: "POST", body: cloudFormData
-                        });
-                        const data = await response.json();
-
-                        if (data.success) {
-                            // 🌟 這裡把 subtitle 一起存進去！
-                            await addDoc(collection(db, "photos"), {
-                                url: data.data.url,
-                                category: category,
-                                subtitle: subtitle, 
-                                timestamp: Date.now()
-                            });
-                            successCount++;
-                        }
-                    } catch (cloudError) {
-                        console.error(`檔案 ${i+1} 錯誤：`, cloudError);
-                    }
-                }
-                alert(`上傳完成！\n成功將 ${successCount} 張照片發布到【${category} - ${subtitle}】。`);
-            } catch (error) {
-                alert("儲存失敗，請檢查網路。");
-            } finally {
-                photoInput.value = ""; 
-                btn.disabled = false;
-                btn.innerText = "上傳並儲存";
-            }
-        });
-    </script>
+    <div id="app"><p class="loading" role="status">載入中…</p></div>
+    <div id="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="js/admin.js"></script>
 </body>
 </html>

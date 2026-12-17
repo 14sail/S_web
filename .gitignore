@@ -1,0 +1,10 @@
+# 工具和環境
+.omc
+.venv/
+
+# 只留在本機：舊版 CMS、測試圖片
+_archive/
+
+# 只留在本機：控制台試看版
+admin-demo.html
+js/admin-demo.js

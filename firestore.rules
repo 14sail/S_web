@@ -1,0 +1,87 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // 邀請名單：invites/{小寫 email}
+    // lyh___ty 是首頁的攝影集，只有名單裡 slug 寫著 lyh___ty 的人能建立
+    function invitePath() {
+      return /databases/$(database)/documents/invites/$(request.auth.token.email.lower());
+    }
+    function hasVerifiedEmail() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+    function isInvited() {
+      return hasVerifiedEmail() && exists(invitePath());
+    }
+    function maySlug(slug) {
+      return slug != 'lyh___ty' || get(invitePath()).data.get('slug', '') == 'lyh___ty';
+    }
+
+    function validSite(s) {
+      return s.keys().hasOnly(['owner', 'title', 'footer', 'categories', 'theme', 'updatedAt'])
+        && s.owner == request.auth.uid
+        && s.title is string && s.title.size() >= 1 && s.title.size() <= 60
+        && s.footer is string && s.footer.size() <= 120
+        && s.categories is list && s.categories.size() >= 1 && s.categories.size() <= 8
+        && s.theme is map && s.theme.size() <= 10
+        && s.updatedAt == request.time;
+    }
+    function validAlbum(a) {
+      return a.keys().hasOnly(['title', 'category', 'order', 'photos'])
+        && a.title is string && a.title.size() >= 1 && a.title.size() <= 100
+        && a.category is string && a.category.size() <= 40
+        && a.order is number
+        && a.photos is list && a.photos.size() <= 500;
+    }
+
+    // 帳號對應到自己的網站，建立後不能改，所以每個人只有一個
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['slug'])
+        && getAfter(/databases/$(database)/documents/sites/$(request.resource.data.slug)).data.owner == uid;
+    }
+
+    // 每個人的攝影集：知道網址的人都能看，只有受邀的主人能改
+    match /sites/{slug} {
+      allow get: if true;
+      allow create: if isInvited()
+        && slug.matches('[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]')
+        && maySlug(slug)
+        && getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.slug == slug
+        && validSite(request.resource.data);
+      allow update: if isInvited()
+        && resource.data.owner == request.auth.uid
+        && validSite(request.resource.data);
+
+      match /albums/{album} {
+        // getAfter：網站和第一批相簿可以在同一次寫入建立
+        function ownsSite() {
+          return isInvited()
+            && getAfter(/databases/$(database)/documents/sites/$(slug)).data.owner == request.auth.uid;
+        }
+        allow read: if true;
+        allow create, update: if ownsSite() && validAlbum(request.resource.data);
+        allow delete: if ownsSite();
+      }
+    }
+
+    // 舊版照片：只能讀取
+    match /photos/{id} {
+      allow read: if true;
+    }
+
+    // 自己可以查有沒有被邀請。名單只能在 Firebase Console 修改
+    match /invites/{email} {
+      allow get: if hasVerifiedEmail() && email == request.auth.token.email.lower();
+    }
+
+    // 上傳金鑰：受邀的人才讀得到，只能在 Firebase Console 修改
+    match /settings/upload {
+      allow get: if isInvited();
+    }
+
+    // 其他路徑沒有規則，一律拒絕
+  }
+}
