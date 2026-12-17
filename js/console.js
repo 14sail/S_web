@@ -23,7 +23,7 @@ const dirty = () => !!state.saved && JSON.stringify(state.saved) !== JSON.string
 const uploading = () => !!state.upload?.active;
 const inCategory = id => state.albums.filter(a => a.category === id).sort((a, b) => a.order - b.order);
 const current = () => state.albums.find(a => a.id === state.albumId);
-const siteUrl = slug => new URL(slug === DEFAULT_SLUG ? './' : `./?u=${slug}`, location.href).href;
+const siteUrl = slug => new URL(`./?u=${slug}`, location.href).href;
 
 let page, saveSlot, frame, frameReady = false, pending = 0;
 
@@ -144,7 +144,7 @@ async function onUser(user) {
             const status = app.querySelector('.gate p');
             await measurePhotos(albums.flatMap(a => a.photos), (done, total) => { status.textContent = `正在整理原本的照片，${done} / ${total}`; });
             if (!still()) return;
-            // 網站和相簿一起寫入，中途離開也不會讓首頁變空白。舊資料不會動
+            // 網站和相簿一起寫入，中途離開也不會讓網站變空白。舊資料不會動
             await store.createSite(user.uid, DEFAULT_SLUG, normalizeSite(LEGACY_SITE), albums);
             return still() && await open(DEFAULT_SLUG);
         }

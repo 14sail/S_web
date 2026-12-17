@@ -1,4 +1,4 @@
-// 公開頁面：?u=名稱 顯示那個人的攝影集
+// 公開頁面：?u=名稱 顯示那個人的攝影集，沒有 ?u= 的首頁保持空白
 import { DEFAULT_SLUG, SLUG_RE, LEGACY_SITE, legacyToAlbums } from './config.js';
 import { createGallery } from './gallery.js';
 import { h } from './dom.js';
@@ -9,7 +9,7 @@ const params = new URLSearchParams(location.search);
 const message = (text, ...more) => root.replaceChildren(h('main', { class: 'message' }, h('p', {}, text), ...more));
 
 async function load() {
-    const slug = (params.get('u') || DEFAULT_SLUG).toLowerCase();
+    const slug = params.get('u').toLowerCase();
     if (!SLUG_RE.test(slug)) return message('找不到這個攝影集，請確認網址。');
     try {
         const store = await import('./store.js');
@@ -17,7 +17,7 @@ async function load() {
         try {
             site = await store.getSite(slug);
         } catch (error) {
-            // 新的安全規則還沒發布時，首頁仍然可以用舊資料顯示
+            // 讀不到新資料時，lyh___ty 仍然可以用舊資料顯示
             if (slug !== DEFAULT_SLUG || error.code !== 'permission-denied') throw error;
         }
         if (site) createGallery(root).render(site, await store.getAlbums(slug));
@@ -40,6 +40,7 @@ if (params.has('preview') && parent !== window) {
         gallery.render(e.data.site, e.data.albums);
     });
     parent.postMessage({ type: 'preview-ready' }, location.origin);
-} else {
+} else if (params.get('u')) {
+    message('載入中…');
     load();
 }

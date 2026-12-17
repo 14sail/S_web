@@ -9,7 +9,7 @@ export const firebaseConfig = {
     appId: "1:202553975102:web:40ca5a8d599292f69d0c6f"
 };
 
-// 網址沒有 ?u= 時顯示的攝影集（firestore.rules 也有這個名稱，要改請一起改）
+// 原本就有的攝影集，第一次登入時會匯入舊照片（firestore.rules 也有這個名稱，要改請一起改）
 export const DEFAULT_SLUG = 'lyh___ty';
 export const SLUG_RE = /^[a-z0-9][a-z0-9_-]{1,28}[a-z0-9]$/;
 
